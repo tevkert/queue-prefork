@@ -36,4 +36,24 @@ class StatusRolesTest extends TestCase
     {
         $this->assertSame($role, StatusCommand::roleOf($cmd));
     }
+
+    public function test_a_worker_is_forked_when_its_parent_is_a_template_or_fork_server(): void
+    {
+        $rows = [
+            ['pid' => 10, 'ppid' => 1, 'role' => 'template'],
+            ['pid' => 11, 'ppid' => 10, 'role' => 'worker'],      // queue:work, forked
+            ['pid' => 12, 'ppid' => 900, 'role' => 'worker'],     // queue:work under supervisord: stock
+            ['pid' => 20, 'ppid' => 1, 'role' => 'master'],
+            ['pid' => 21, 'ppid' => 20, 'role' => 'fork-server'],
+            ['pid' => 22, 'ppid' => 21, 'role' => 'worker'],      // Horizon, forked
+            ['pid' => 23, 'ppid' => 20, 'role' => 'supervisor'],
+            ['pid' => 24, 'ppid' => 23, 'role' => 'worker'],      // Horizon's own supervisor: stock
+            ['pid' => 30, 'ppid' => 900, 'role' => 'stub'],
+        ];
+
+        $this->assertSame(
+            [10 => null, 11 => 'forked', 12 => 'stock', 20 => null, 21 => null, 22 => 'forked', 23 => null, 24 => 'stock', 30 => null],
+            array_column(StatusCommand::withModes($rows), 'mode', 'pid'),
+        );
+    }
 }
