@@ -135,6 +135,22 @@ jobs:
             grep -qx "$required" dist.txt || { echo "::error::$required is missing from the dist"; exit 1; }
           done
 
+  # Code style: Laravel's preset, as pint.json adjusts it. `composer format` fixes what this reports.
+  pint:
+    name: Pint
+    if: ${{ !inputs.horizon }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pcntl, posix
+          coverage: none
+      - run: composer update --prefer-dist --no-interaction --no-progress
+      - run: vendor/bin/pint --test -v
+
   # Real Horizon and queue:work in Docker (docker/README.md): the integration and parity suites against
   # stock, nightly, on demand and on each new Horizon release. Laravel 13, Horizon 5.52 and PHP 8.4, as the
   # workbench's lock pins them (a new Horizon release replaces 5.52).

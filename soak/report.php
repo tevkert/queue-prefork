@@ -359,7 +359,7 @@ function render(array $data): string
     $md .= table(['mode', 'role', 'rows', 'PSS median', 'PSS p95', 'private median', 'private p95', 'shared median'], $rows);
 
     $md .= "## Worker private memory over a worker's life\n\n";
-    $md .= "Private = Private_Clean + Private_Dirty. By age bucket: the median over worker samples of that age. ";
+    $md .= 'Private = Private_Clean + Private_Dirty. By age bucket: the median over worker samples of that age. ';
     $md .= "Growth: (last − first sample) per worker that was sampled for at least 10 minutes.\n\n";
     $header = ['mode', 'workers seen', 'life median (min)'];
 
