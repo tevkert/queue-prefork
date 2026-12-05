@@ -17,7 +17,10 @@ final class Signals
     /** @var array<int, int> signal => count */
     private static array $pending = [];
 
-    /** @param list<int> $relay signals to record; @param list<int> $ignore */
+    /**
+     * @param  list<int>  $record  signals to record
+     * @param  list<int>  $ignore
+     */
     public static function install(array $record, array $ignore): void
     {
         pcntl_async_signals(false);

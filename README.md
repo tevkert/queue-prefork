@@ -307,6 +307,7 @@ No job failed, and every run's last hour was within a point of its median. Prefo
 ```bash
 composer install
 composer test                 # unit and fork-mechanics suites: Linux or macOS, no services needed
+composer analyse              # PHPStan, level 5 (phpstan.neon.dist); known findings are in phpstan-baseline.neon
 ```
 
 The integration suites run real `queue:work` and Horizon, stock and prefork side by side, in the Docker environment in [docker/README.md](docker/README.md):
