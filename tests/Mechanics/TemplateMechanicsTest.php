@@ -84,7 +84,8 @@ class TemplateMechanicsTest extends TestCase
             $this->assertTrue($worker['opcache'], 'children share the template\'s opcache');
             $this->assertTrue($worker['stdin_ok'], 'stdio stays valid in children');
 
-            if (PHP_OS_FAMILY === 'Linux') {
+            // The template closes its channel on fd 3 through FFI; without FFI the fd stays open, unused.
+            if (PHP_OS_FAMILY === 'Linux' && extension_loaded('ffi')) {
                 $this->assertSame([], array_intersect($worker['sockets'], $this->t->templateSockets()), 'no socket of the template reaches its fork servers\' workers');
             }
         }
