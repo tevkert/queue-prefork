@@ -306,6 +306,7 @@ No job failed, and every run's last hour was within a point of its median. Prefo
 
 ```bash
 composer install
+composer lint                 # code style (Pint, pint.json); `composer format` fixes it
 composer test                 # unit and fork-mechanics suites: Linux or macOS, no services needed
 composer analyse              # PHPStan, level 5 (phpstan.neon.dist); known findings are in phpstan-baseline.neon
 ```

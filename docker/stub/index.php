@@ -25,17 +25,17 @@ if ($path === '/feed') {
     for ($i = 0; $i < 10; $i++) {
         $id = mt_rand(1, 60);
         $date = gmdate(DATE_RSS, 1790000000 + $source * 3600 + $id * 600);
-        $items .= "<item><title>Source {$source} item {$id}: ".words($source * 1000 + $id, 6)."</title>"
+        $items .= "<item><title>Source {$source} item {$id}: ".words($source * 1000 + $id, 6).'</title>'
             ."<link>http://stub:8080/item?source={$source}&amp;item={$id}</link>"
             ."<guid isPermaLink=\"false\">{$source}-{$id}</guid><pubDate>{$date}</pubDate>"
-            ."<description><![CDATA[<p>".words($source * 1000 + $id + 1, 30)."</p>]]></description>"
-            ."<category>".words($id, 1)."</category></item>";
+            .'<description><![CDATA[<p>'.words($source * 1000 + $id + 1, 30).'</p>]]></description>'
+            .'<category>'.words($id, 1).'</category></item>';
     }
 
     header('Content-Type: application/rss+xml; charset=utf-8');
     echo '<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel>'
         ."<title>Source {$source}</title><link>http://stub:8080/s/{$source}</link>"
-        ."<description>".words($source, 12)."</description>{$items}</channel></rss>";
+        .'<description>'.words($source, 12)."</description>{$items}</channel></rss>";
 
     return;
 }
