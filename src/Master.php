@@ -130,6 +130,8 @@ final class Master
         }
 
         $this->publishSnapshot(true);
+        // The snapshot expires after 30 s: keep it fresh, so queue-prefork:status keeps saying why this runs stock.
+        $this->app['events']->listen(MasterSupervisorLooped::class, fn () => $this->publishSnapshot());
         Report::event('PreforkUnavailable', ['reasons' => $reasons]);
 
         if ($warn !== null) {

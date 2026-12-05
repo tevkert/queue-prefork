@@ -327,6 +327,9 @@ class HorizonPreforkTest extends IntegrationCase
             }, 60, 'a stock master after disable');
 
             $this->assertSame([], self::role($stock, 'fork-server'));
+            [$code, $json] = self::exec(self::PREFORK, 'php artisan queue-prefork:status --json');
+            $this->assertSame(1, $code, 'status exits 1 while Horizon runs stock');
+            $this->assertGreaterThan(0, json_decode($json, true)['stock_workers'] ?? 0, 'status counts the stock workers');
         } finally {
             self::artisan(self::PREFORK, 'queue-prefork:switch clear');
             self::artisan(self::PREFORK, 'horizon:terminate');
