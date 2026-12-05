@@ -76,7 +76,7 @@ class PreflightTest extends TestCase
         $process = proc_open(
             [
                 PHP_BINARY, '-d', 'disable_functions='.self::DISABLED, dirname(__DIR__, 2).'/vendor/bin/phpunit',
-                '--filter', 'test_with_disabled_functions', __FILE__,
+                '--colors=never', '--filter', 'test_with_disabled_functions', __FILE__,
             ],
             [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
             $pipes,
@@ -86,7 +86,8 @@ class PreflightTest extends TestCase
         $output = stream_get_contents($pipes[1]).stream_get_contents($pipes[2]);
 
         $this->assertSame(0, proc_close($process), $output);
-        $this->assertStringContainsString('OK (1 test', $output);
+        // Passed, not skipped. A floor Horizon on PHP 8.4+ adds deprecations from its own code: "OK, but there were issues!".
+        $this->assertMatchesRegularExpression('/^(OK \(1 test, [1-9]|Tests: 1, Assertions: [1-9])/m', $output);
     }
 
     /** The half of test_disabled_functions_run_stock that runs in a PHP with disable_functions set. */
