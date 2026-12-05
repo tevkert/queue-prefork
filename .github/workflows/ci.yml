@@ -113,6 +113,23 @@ jobs:
       - run: composer update --prefer-dist --no-interaction --no-progress
       - run: vendor/bin/phpunit --testsuite Unit,Mechanics
 
+  # PHPStan (phpstan.neon.dist) against the newest Laravel and Horizon that install, as a plain `composer update`
+  # resolves them.
+  phpstan:
+    name: PHPStan
+    if: ${{ !inputs.horizon }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pcntl, posix, ffi
+          coverage: none
+      - run: composer update --prefer-dist --no-interaction --no-progress
+      - run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G --error-format=github
+
   package:
     name: Package contents
     if: ${{ !inputs.horizon }}

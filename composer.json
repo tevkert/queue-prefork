@@ -21,6 +21,7 @@
     "require-dev": {
         "laravel/horizon": "^5.23",
         "laravel/pint": "^1.18",
+        "phpstan/phpstan": "2.4.0",
         "phpunit/phpunit": "^11.0|^12.0"
     },
     "suggest": {
@@ -40,7 +41,8 @@
         "format": "pint",
         "lint": "pint --test",
         "test": "phpunit --testsuite Unit,Mechanics",
-        "test:integration": "HP_INTEGRATION=1 phpunit --testsuite Integration"
+        "test:integration": "HP_INTEGRATION=1 phpunit --testsuite Integration",
+        "analyse": "phpstan analyse --memory-limit=1G"
     },
     "extra": {
         "laravel": { "providers": ["Tevkert\\QueuePrefork\\QueuePreforkServiceProvider"] }
