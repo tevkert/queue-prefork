@@ -175,7 +175,7 @@ A worker started after a deploy sees the new code, as a fresh stock process woul
 | Command | What it does |
 |---|---|
 | `queue-prefork:doctor [--json]` | How Horizon and `queue:work` would run on this host, and why: platform, PHP functions, FFI (with the install line for your platform), Horizon version and bindings, entry scripts, extensions. Warns about a low `kernel.pid_max` and APCu. Exits 1 if a check fails. |
-| `queue-prefork:status [--json]` | The mode (`prefork`, `degraded` or `stock`, with the reason), the templates, and every worker process with its mode (forked or stock), RSS, PSS and private memory (Linux). Exits 1 while anything runs stock, a single worker included, so it works as a monitoring check. |
+| `queue-prefork:status [--json]` | The mode (`prefork`, `degraded` or `stock`, with the reason), the templates, and every worker process with its mode (forked or stock), RSS, PSS and private memory (Linux). Warns when a template's opcache is nearly full, with the setting to raise. Exits 1 while anything runs stock, a single worker included, so it works as a monitoring check. |
 | `queue-prefork:switch [enable\|disable\|clear\|show] [--mode=queue-work\|horizon] [--all]` | The runtime override of the switches ([see Install](#install)), applied at the next worker or Horizon start; `--all` covers every host. `show` prints each mode's state and where it comes from. |
 | `queue-prefork:retire [--all]` | New `queue:work` workers start from a fresh template; the old one drains. `--all` covers every release of this user. |
 
@@ -218,7 +218,7 @@ For a quick off on one host, without a re-cache, use `queue-prefork:switch disab
 | Variable | Default | Meaning |
 |---|---|---|
 | `QUEUE_PREFORK_OPCACHE_MB` | 192 | MB of shared opcache per template, counted once. Raise it if opcache fills up. |
-| `QUEUE_PREFORK_INTERNED_MB` | 32 | MB for interned strings. Package-heavy apps fill PHP's default 8 MB. |
+| `QUEUE_PREFORK_INTERNED_MB` | 32 | MB for interned strings. Package-heavy apps fill PHP's default 8 MB. It comes out of `QUEUE_PREFORK_OPCACHE_MB`, so keep that larger: at or below it, the template can't start and workers run stock. |
 | `QUEUE_PREFORK_MAX_FILES` | 20000 | The most scripts opcache can hold. |
 | `QUEUE_PREFORK_ALLOW_DESCRIPTORS` | empty | Comma-separated `fnmatch` patterns (or an array) for descriptors a template may hold at startup, e.g. `socket*`. Only for extensions you know are fork-safe. |
 | `QUEUE_PREFORK_THREAD_AUDIT` | `true` | On Linux, refuse a template that has extra threads at startup. |
@@ -298,7 +298,7 @@ No job failed, and every run's last hour was within a point of its median. Prefo
 
 **Memory didn't drop?**
 - **Compare PSS, not RSS:** `top` and `ps` count shared memory once per process.
-- **Check opcache isn't full.** If it is, raise the opcache size and interned strings buffer.
+- **Check opcache isn't full.** `queue-prefork:status` warns when less than a tenth of a template's opcache memory or script slots is left, and names the setting to raise and a value. Once it's full, workers compile the rest of the app into their own memory.
 - **Check your workers share a template.** `queue-prefork:status` lists the templates and their workers; under systemd, each service gets its own.
 - **Let fresh files age.** opcache doesn't cache a file modified less than 2 seconds before it's loaded, so finish `view:cache` and the other cache steps before your workers restart.
 
