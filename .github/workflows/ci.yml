@@ -135,7 +135,8 @@ jobs:
             grep -qx "$required" dist.txt || { echo "::error::$required is missing from the dist"; exit 1; }
           done
 
-  # Code style: Laravel's preset, as pint.json adjusts it. `composer format` fixes what this reports.
+  # Code style: Laravel's preset, as pint.json adjusts it. `composer format` fixes what this reports. Pint is
+  # pinned here, so a new preset can't turn the nightly run red (composer.json can't pin it: it needs PHP 8.3).
   pint:
     name: Pint
     if: ${{ !inputs.horizon }}
@@ -148,7 +149,7 @@ jobs:
           php-version: '8.4'
           extensions: pcntl, posix
           coverage: none
-      - run: composer update --prefer-dist --no-interaction --no-progress
+      - run: composer require --dev laravel/pint:1.32.3 --prefer-dist --no-interaction --no-progress
       - run: vendor/bin/pint --test -v
 
   # Real Horizon and queue:work in Docker (docker/README.md): the integration and parity suites against
