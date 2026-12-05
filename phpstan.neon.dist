@@ -1,0 +1,33 @@
+includes:
+    - phpstan-baseline.neon
+
+parameters:
+    level: 5
+    phpVersion:
+        min: 80200
+        max: 80599
+    paths:
+        - src
+        - bin/template.php
+        - config
+    # Other processes change the files, sockets and pids this package checks, so a second call to the same
+    # function (lstat() after a racing mkdir(), connect() after a launch) can return something else.
+    rememberPossiblyImpureFunctionValues: false
+    scanFiles:
+        - tests/phpstan/laravel-helpers.php
+    ignoreErrors:
+        # FFI: functions and C structs declared in FFI::cdef() strings are invisible to static analysis.
+        -
+            message: '#^Call to an undefined method FFI::\w+\(\)\.$#'
+            identifier: method.notFound
+        -
+            message: '#^Access to an undefined property FFI\\CData::\$\w+\.$#'
+            identifier: property.notFound
+        # illuminate/redis isn't a dependency: Horizon apps always have it, and every call is inside a try.
+        -
+            message: '#^Call to method \w+\(\) on an unknown class Illuminate\\Redis\\Connections\\Connection\.$#'
+            identifier: class.notFound
+        # For the app's own Horizon process pool (README, supervisors inside the master): nothing here uses it.
+        -
+            identifier: trait.unused
+            path: src/Horizon/ForksWorkersFromTemplate.php

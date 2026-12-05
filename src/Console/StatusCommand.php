@@ -12,8 +12,8 @@ use Throwable;
 
 /**
  * Mode, templates and per-process memory of this app's Horizon and `queue:work` workers. Exits non-zero
- * while anything is degraded: Horizon running stock, a `queue:work` key held stock by a marker,
- * or nothing running at all.
+ * while anything is degraded: Horizon running stock, a `queue:work` key held stock by a marker, a
+ * worker running stock (Linux), or nothing running at all.
  */
 class StatusCommand extends Command
 {
@@ -27,7 +27,8 @@ class StatusCommand extends Command
         $release = realpath(base_path()) ?: base_path();
         $templates = WorkTemplates::list($release);
         $markers = WorkTemplates::markers($release);
-        $processes = self::processes(base_path());
+        $processes = self::withModes(self::processes(base_path()));
+        $stock = array_column(array_filter($processes, fn ($p) => $p['mode'] === 'stock'), 'pid');
         $horizonDegraded = $snapshot !== null && (($snapshot['mode'] ?? 'stock') !== 'prefork'
             || collect($snapshot['units'] ?? [])->contains(fn ($unit) => ($unit['kind'] ?? '') === 'stock'));
         $result = [
@@ -38,7 +39,8 @@ class StatusCommand extends Command
             'markers' => $markers,
             'processes' => $processes,
             'total_pss_mb' => round(array_sum(array_column($processes, 'pss_mb')), 1),
-            'degraded' => $horizonDegraded || $markers !== [] || ($snapshot === null && $templates === []),
+            'stock_workers' => count($stock),
+            'degraded' => $horizonDegraded || $markers !== [] || $stock !== [] || ($snapshot === null && $templates === []),
         ];
 
         if ($this->option('json')) {
@@ -70,14 +72,18 @@ class StatusCommand extends Command
             $this->components->warn('queue:work runs stock until '.date('H:i:s', $marker['until'])." (key {$marker['key']}): {$marker['reason']}");
         }
 
+        if ($stock !== []) {
+            $this->components->warn(count($stock).' '.(count($stock) === 1 ? 'worker runs' : 'workers run').' stock (pid '.implode(', ', $stock).'): run queue-prefork:doctor for why.');
+        }
+
         if ($snapshot === null && $templates === []) {
             $where = implode(' or ', RuntimeDir::sharedCandidates());
             $this->components->warn("Nothing running: no Horizon snapshot, and no queue:work template for this app in {$where} (run this as the workers' user).");
         }
 
         $this->table(
-            ['pid', 'ppid', 'role', 'rss MB', 'pss MB', 'private MB'],
-            array_map(fn ($p) => [$p['pid'], $p['ppid'], $p['role'], $p['rss_mb'], $p['pss_mb'], $p['private_mb']], $processes),
+            ['pid', 'ppid', 'role', 'mode', 'rss MB', 'pss MB', 'private MB'],
+            array_map(fn ($p) => [$p['pid'], $p['ppid'], $p['role'], $p['mode'] ?? '', $p['rss_mb'], $p['pss_mb'], $p['private_mb']], $processes),
         );
         $this->components->twoColumnDetail('Total PSS', $result['total_pss_mb'].' MB');
 
@@ -142,6 +148,21 @@ class StatusCommand extends Command
         }
 
         return $rows;
+    }
+
+    /**
+     * Adds each process's mode: a worker is forked when its parent is a template or fork server, and
+     * stock otherwise (its process manager, or Horizon's own supervisor). Null for anything but workers.
+     *
+     * @param  list<array<string, mixed>>  $processes
+     * @return list<array<string, mixed>>
+     */
+    public static function withModes(array $processes): array
+    {
+        $roles = array_column($processes, 'role', 'pid');
+
+        return array_map(fn ($p) => $p + ['mode' => $p['role'] !== 'worker' ? null
+            : (in_array($roles[$p['ppid']] ?? null, ['template', 'fork-server'], true) ? 'forked' : 'stock')], $processes);
     }
 
     /**

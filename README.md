@@ -175,7 +175,7 @@ A worker started after a deploy sees the new code, as a fresh stock process woul
 | Command | What it does |
 |---|---|
 | `queue-prefork:doctor [--json]` | How Horizon and `queue:work` would run on this host, and why: platform, PHP functions, FFI (with the install line for your platform), Horizon version and bindings, entry scripts, extensions. Warns about a low `kernel.pid_max` and APCu. Exits 1 if a check fails. |
-| `queue-prefork:status [--json]` | The mode (`prefork`, `degraded` or `stock`, with the reason), the templates, and every worker process with its RSS, PSS and private memory (Linux). Exits 1 while anything runs stock, so it works as a monitoring check. |
+| `queue-prefork:status [--json]` | The mode (`prefork`, `degraded` or `stock`, with the reason), the templates, and every worker process with its mode (forked or stock), RSS, PSS and private memory (Linux). Exits 1 while anything runs stock, a single worker included, so it works as a monitoring check. |
 | `queue-prefork:switch [enable\|disable\|clear\|show] [--mode=queue-work\|horizon] [--all]` | The runtime override of the switches ([see Install](#install)), applied at the next worker or Horizon start; `--all` covers every host. `show` prints each mode's state and where it comes from. |
 | `queue-prefork:retire [--all]` | New `queue:work` workers start from a fresh template; the old one drains. `--all` covers every release of this user. |
 
@@ -306,7 +306,9 @@ No job failed, and every run's last hour was within a point of its median. Prefo
 
 ```bash
 composer install
+composer lint                 # code style (Pint, pint.json); `composer format` fixes it
 composer test                 # unit and fork-mechanics suites: Linux or macOS, no services needed
+composer analyse              # PHPStan, level 5 (phpstan.neon.dist); known findings are in phpstan-baseline.neon
 ```
 
 The integration suites run real `queue:work` and Horizon, stock and prefork side by side, in the Docker environment in [docker/README.md](docker/README.md):

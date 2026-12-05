@@ -113,6 +113,23 @@ jobs:
       - run: composer update --prefer-dist --no-interaction --no-progress
       - run: vendor/bin/phpunit --testsuite Unit,Mechanics
 
+  # PHPStan (phpstan.neon.dist) against the newest Laravel and Horizon that install, as a plain `composer update`
+  # resolves them.
+  phpstan:
+    name: PHPStan
+    if: ${{ !inputs.horizon }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pcntl, posix, ffi
+          coverage: none
+      - run: composer update --prefer-dist --no-interaction --no-progress
+      - run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G --error-format=github
+
   package:
     name: Package contents
     if: ${{ !inputs.horizon }}
@@ -134,6 +151,23 @@ jobs:
           for required in composer.json LICENSE README.md bin/template.php bin/stub.sh config/queue-prefork.php src/hook.php; do
             grep -qx "$required" dist.txt || { echo "::error::$required is missing from the dist"; exit 1; }
           done
+
+  # Code style: Laravel's preset, as pint.json adjusts it. `composer format` fixes what this reports. Pint is
+  # pinned here, so a new preset can't turn the nightly run red (composer.json can't pin it: it needs PHP 8.3).
+  pint:
+    name: Pint
+    if: ${{ !inputs.horizon }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pcntl, posix
+          coverage: none
+      - run: composer require --dev laravel/pint:1.32.3 --prefer-dist --no-interaction --no-progress
+      - run: vendor/bin/pint --test -v
 
   # Real Horizon and queue:work in Docker (docker/README.md): the integration and parity suites against
   # stock, nightly, on demand and on each new Horizon release. Laravel 13, Horizon 5.52 and PHP 8.4, as the

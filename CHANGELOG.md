@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. The project uses [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] - 2026-12-05
+
+- **Status catches every worker that runs stock:** `queue-prefork:status` exits 1 while anything runs stock, so it can serve as a monitoring check. It missed two cases: a `queue:work` worker that fell back to stock on its own (its template refused it or was retiring, or a Blackfire profile was being taken), and a Horizon that ran stock from the start, whose status line disappeared after 30 seconds. Status now marks each worker as `forked` or `stock` by its parent process, warns about the stock ones with their pids, and exits 1 for them (Linux). A stock Horizon keeps its status line with the reason. **A check that was green may start alerting:** every worker running stock now counts, also when prefork is switched off on purpose for Horizon or `queue:work`. With supervisors inside the master, workers finishing their last job after `horizon:terminate` show as stock for that short time. Contributed by Serbin Yaroslav (#11).
+- **Control socket in spawned templates:** when the master spawns its template (macOS, or Linux when the master can't be handed off), every fork server, supervisor loop and worker kept a copy of the master's control socket for its whole life. Nothing read from it, but the template now closes it (with FFI) (#12).
+- **Development:** PHPStan (level 5) and Pint run in CI; `composer analyse`, `composer lint` and `composer format` run them locally. Contributed by Serbin Yaroslav (#9, #10).
+
 ## [1.2.0] - 2026-11-20
 
 - **Supervisors inside the master:** some apps run their Horizon supervisors in the master process instead of one process each, which saves a process, and its Redis connections, per supervisor. Such an app had to run stock. With `QUEUE_PREFORK_HORIZON_INLINE=true`, a call to `Master::start()` in the app's own `horizon` command and the `ForksWorkersFromTemplate` trait on its process pool, the template forks those supervisors' workers directly. Every failure falls back to stock workers, as elsewhere. Apps that don't opt in run exactly as before. Contributed by Volodymyr Shandak (#7, #8).
@@ -58,6 +64,7 @@ First release: Laravel queue workers run as forks of a template process that sha
 - **Commands:** `queue-prefork:doctor`, `queue-prefork:status`, `queue-prefork:switch` and `queue-prefork:retire`.
 - Developed as `horizon-prefork` before the first release, which only covered Horizon.
 
+[1.3.0]: https://github.com/tevkert/queue-prefork/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/tevkert/queue-prefork/compare/v1.1.2...v1.2.0
 [1.1.2]: https://github.com/tevkert/queue-prefork/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/tevkert/queue-prefork/compare/v1.1.0...v1.1.1

@@ -2,8 +2,8 @@
 
 namespace Tevkert\QueuePrefork\Tests\Unit;
 
-use PHPUnit\Framework\TestCase;
 use Laravel\Horizon\ProcessPool;
+use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use Tevkert\QueuePrefork\Horizon\Compatibility;
 use Tevkert\QueuePrefork\Tests\Fixtures\InlinePool;

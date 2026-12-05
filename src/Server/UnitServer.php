@@ -8,7 +8,6 @@ use Tevkert\QueuePrefork\Support\CommandLine;
 use Tevkert\QueuePrefork\Support\Identity;
 use Tevkert\QueuePrefork\Support\Process;
 use Tevkert\QueuePrefork\Support\StatusFiles;
-use Throwable;
 
 /**
  * A unit's fork server: the pid Horizon records as the supervisor's.

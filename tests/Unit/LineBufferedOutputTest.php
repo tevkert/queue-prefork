@@ -4,8 +4,8 @@ namespace Tevkert\QueuePrefork\Tests\Unit;
 
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Output\StreamOutput;
-use Tevkert\QueuePrefork\Support\LineBufferFilter;
 use Tevkert\QueuePrefork\Support\LineBufferedOutput;
+use Tevkert\QueuePrefork\Support\LineBufferFilter;
 
 class LineBufferedOutputTest extends TestCase
 {
