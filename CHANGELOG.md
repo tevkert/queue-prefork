@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The project uses [Semantic Versioning](https://semver.org/).
 
+## [1.4.0] - 2026-12-06
+
+- **Opcache advice in status:** when a template's opcache runs out of memory or script slots, forked workers compile the rest of the app into their own memory, and nothing said so. `queue-prefork:status` now warns when less than a tenth of either is left, names the setting to raise (`QUEUE_PREFORK_OPCACHE_MB` or `QUEUE_PREFORK_MAX_FILES`) and a value, and adds the advice to `--json` as `opcache_advice`. The exit code is unchanged. Contributed by Serbin Yaroslav (#14).
+- **Tests:** unit tests for Preflight and Settings. Contributed by Serbin Yaroslav (#13).
+
 ## [1.3.0] - 2026-12-05
 
 - **Status catches every worker that runs stock:** `queue-prefork:status` exits 1 while anything runs stock, so it can serve as a monitoring check. It missed two cases: a `queue:work` worker that fell back to stock on its own (its template refused it or was retiring, or a Blackfire profile was being taken), and a Horizon that ran stock from the start, whose status line disappeared after 30 seconds. Status now marks each worker as `forked` or `stock` by its parent process, warns about the stock ones with their pids, and exits 1 for them (Linux). A stock Horizon keeps its status line with the reason. **A check that was green may start alerting:** every worker running stock now counts, also when prefork is switched off on purpose for Horizon or `queue:work`. With supervisors inside the master, workers finishing their last job after `horizon:terminate` show as stock for that short time. Contributed by Serbin Yaroslav (#11).
@@ -64,6 +69,7 @@ First release: Laravel queue workers run as forks of a template process that sha
 - **Commands:** `queue-prefork:doctor`, `queue-prefork:status`, `queue-prefork:switch` and `queue-prefork:retire`.
 - Developed as `horizon-prefork` before the first release, which only covered Horizon.
 
+[1.4.0]: https://github.com/tevkert/queue-prefork/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/tevkert/queue-prefork/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/tevkert/queue-prefork/compare/v1.1.2...v1.2.0
 [1.1.2]: https://github.com/tevkert/queue-prefork/compare/v1.1.1...v1.1.2
