@@ -145,6 +145,56 @@ class QueueTemplateTest extends QueueCase
         $this->assertTrue($this->eventually(fn () => ! Identity::alive($old, null), 4.0), 'the drained old template exits');
     }
 
+    public function test_after_an_in_place_deploy_the_next_stub_gets_a_worker_from_a_new_template(): void
+    {
+        $file = $this->dir.'/app-code.php';
+        file_put_contents($file, '<?php');
+        touch($file, time() - 60); // past opcache's update protection, so the worker's include is cached
+        $first = $this->stub('old', ['FIXTURE_INCLUDE' => $file]);
+        $old = $this->templatePid();
+
+        touch($file); // an in-place deploy rewrote it
+        usleep(1_100_000); // the template checks at most once a second
+        $this->stub('new');
+        $new = (int) Identity::ppid($this->workerPid('new'));
+
+        $this->assertNotSame($old, $new, 'refused by the retiring template, the stub launched a successor');
+        $this->assertSame($new, $this->templatePid());
+        $this->assertStringContainsString('worker forked', $this->out('new'), 'forked, not stock');
+        $this->assertTrue(Identity::alive($old, Identity::startTime($old)), 'the old template keeps draining its worker');
+
+        usleep(1_100_000); // past the once-a-second check
+        $this->stub('later');
+        $this->assertSame($new, (int) Identity::ppid($this->workerPid('later')), 'nothing changed for the new template');
+
+        posix_kill($first, SIGTERM);
+        $this->assertSame(['exit' => 7], $this->waitFor($first, 5.0));
+        $this->assertTrue($this->eventually(fn () => ! Identity::alive($old, null), 4.0), 'the drained old template exits');
+    }
+
+    public function test_a_burst_after_an_in_place_deploy_gets_forked_workers_only(): void
+    {
+        $file = $this->dir.'/app-code.php';
+        file_put_contents($file, '<?php');
+        touch($file, time() - 60);
+        $this->stub('old', ['FIXTURE_INCLUDE' => $file]);
+
+        touch($file);
+        usleep(1_100_000);
+
+        // As queue:restart has the process manager start them: at once, racing the retire.
+        $names = array_map(fn ($i) => "burst{$i}", range(1, 8));
+
+        foreach ($names as $name) {
+            $this->stub($name, waitForWorker: false);
+        }
+
+        foreach ($names as $name) {
+            $this->assertTrue($this->eventually(fn () => $this->workerPid($name) > 0, 12.0), "{$name} runs stock: ".$this->err($name));
+            $this->others[$this->workerPid($name)] = true;
+        }
+    }
+
     public function test_a_retiring_template_unpublishes_only_under_the_launch_lock(): void
     {
         $this->stub('one');

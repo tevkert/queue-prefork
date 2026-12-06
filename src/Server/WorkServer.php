@@ -112,6 +112,8 @@ final class WorkServer
 
     private ?Channel $warmup = null;
 
+    private float $lastChangeCheck = 0.0;
+
     /** Shared-log mode: the output log of this template and its workers. */
     private ?SharedLog $sharedLog = null;
 
@@ -455,6 +457,18 @@ final class WorkServer
 
     private function onSpawn(string $id, array $message): ?ChildJob
     {
+        if (! $this->retiring && microtime(true) - $this->lastChangeCheck >= 1.0) {
+            $this->lastChangeCheck = microtime(true); // one check per burst of spawns
+            $changed = Opcache::changedScript();
+
+            if ($changed !== null) {
+                // An in-place deploy. opcache doesn't share a file newer than this process's start, which
+                // every fork inherits, so each new worker would compile the changed code into its own
+                // memory. A successor shares it: the stub reconnects to the one it launches.
+                $this->retire('app files changed in place: '.$changed);
+            }
+        }
+
         if ($this->retiring) {
             return $this->refuse($id, 'retiring');
         }
@@ -1083,6 +1097,11 @@ final class WorkServer
 
         $this->retiring = true;
 
+        // Unpublished first, while still listening: a stub that connects meanwhile is refused below as
+        // retiring and reconnects to the successor. Refused a connection, it would take the launch lock,
+        // find this live template's socket and boot stock. Housekeeping retries until it gets the lock.
+        $this->unpublish(0.5);
+
         if ($this->listener !== null) {
             while (($stream = @stream_socket_accept($this->listener, 0)) !== false) {
                 @fwrite($stream, "{\"t\":\"refused\",\"reason\":\"retiring\"}\n");
@@ -1092,8 +1111,6 @@ final class WorkServer
             fclose($this->listener); // until unpublished, connects are refused: stubs see a live, busy template
             $this->listener = null;
         }
-
-        $this->unpublish(0.5); // housekeeping retries until it gets the lock
         $this->log('retiring: '.$why);
     }
 
