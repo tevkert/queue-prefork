@@ -5,6 +5,7 @@ namespace Tevkert\QueuePrefork\Console;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Redis;
 use Laravel\Horizon\MasterSupervisor;
+use Tevkert\QueuePrefork\Server\Opcache;
 use Tevkert\QueuePrefork\Settings;
 use Tevkert\QueuePrefork\Support\RuntimeDir;
 use Tevkert\QueuePrefork\Support\WorkTemplates;
@@ -31,6 +32,7 @@ class StatusCommand extends Command
         $stock = array_column(array_filter($processes, fn ($p) => $p['mode'] === 'stock'), 'pid');
         $horizonDegraded = $snapshot !== null && (($snapshot['mode'] ?? 'stock') !== 'prefork'
             || collect($snapshot['units'] ?? [])->contains(fn ($unit) => ($unit['kind'] ?? '') === 'stock'));
+        $advice = self::opcacheAdvice($snapshot, $templates);
         $result = [
             'enabled' => Settings::enabled($this->laravel),
             'source' => Settings::switchSource($this->laravel),
@@ -40,6 +42,7 @@ class StatusCommand extends Command
             'processes' => $processes,
             'total_pss_mb' => round(array_sum(array_column($processes, 'pss_mb')), 1),
             'stock_workers' => count($stock),
+            'opcache_advice' => $advice,
             'degraded' => $horizonDegraded || $markers !== [] || $stock !== [] || ($snapshot === null && $templates === []),
         ];
 
@@ -74,6 +77,10 @@ class StatusCommand extends Command
 
         if ($stock !== []) {
             $this->components->warn(count($stock).' '.(count($stock) === 1 ? 'worker runs' : 'workers run').' stock (pid '.implode(', ', $stock).'): run queue-prefork:doctor for why.');
+        }
+
+        foreach ($advice as $line) {
+            $this->components->warn($line);
         }
 
         if ($snapshot === null && $templates === []) {
@@ -148,6 +155,25 @@ class StatusCommand extends Command
         }
 
         return $rows;
+    }
+
+    /**
+     * Opcache::advice() for Horizon's template and each queue:work template, but one that's retiring: it's
+     * being replaced already.
+     *
+     * @return list<string>
+     */
+    public static function opcacheAdvice(?array $snapshot, array $templates): array
+    {
+        $advice = array_map(fn ($line) => "Horizon template: {$line}", Opcache::advice($snapshot['template']['opcache'] ?? []));
+
+        foreach ($templates as $template) {
+            foreach (($template['retiring'] ?? false) ? [] : Opcache::advice($template['opcache'] ?? []) as $line) {
+                $advice[] = "queue:work template {$template['pid']}: {$line}";
+            }
+        }
+
+        return $advice;
     }
 
     /**

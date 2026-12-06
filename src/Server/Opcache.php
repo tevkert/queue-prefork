@@ -2,7 +2,7 @@
 
 namespace Tevkert\QueuePrefork\Server;
 
-/** opcache state of the template's shared memory. Dependency-free. */
+/** opcache state of the template's shared memory, and what to raise when it runs out. Dependency-free. */
 final class Opcache
 {
     public static function enabled(): bool
@@ -50,9 +50,44 @@ final class Opcache
             'interned_used_mb' => round(($interned['used_memory'] ?? 0) / 1048576, 1),
             'interned_free_mb' => round(($interned['free_memory'] ?? 0) / 1048576, 1),
             'cached_scripts' => $stats['num_cached_scripts'] ?? 0,
+            'cached_keys' => $stats['num_cached_keys'] ?? 0,
+            'max_keys' => $stats['max_cached_keys'] ?? 0,
             'wasted_percent' => round((float) ($memory['current_wasted_percentage'] ?? 0), 1),
             'cache_full' => (bool) ($status['cache_full'] ?? false),
             'restart_pending' => (bool) ($status['restart_pending'] ?? false),
         ];
+    }
+
+    /**
+     * What to raise when a template's opcache is nearly out of memory or script slots: past that, workers
+     * compile the rest of the app into their own memory. (A full interned strings buffer isn't such a
+     * case: the strings then go into each script's own shared memory.)
+     *
+     * @return list<string>
+     */
+    public static function advice(array $report): array
+    {
+        $advice = [];
+        $free = (float) ($report['free_mb'] ?? 0);
+        // The configured size, in whole MB: used + free + wasted, from the rounded wasted percentage.
+        $size = round(((float) ($report['used_mb'] ?? 0) + $free) / max(0.01, 1 - (float) ($report['wasted_percent'] ?? 0) / 100));
+        $keys = (int) ($report['cached_keys'] ?? 0);
+        $maxKeys = (int) ($report['max_keys'] ?? 0); // absent from an older template's report
+
+        if ($free < $size / 10) {
+            $advice[] = "opcache memory {$free} of {$size} MB free: raise QUEUE_PREFORK_OPCACHE_MB to at least "
+                .(int) (ceil($size * 1.5 / 32) * 32).', then restart the workers';
+        }
+
+        if ($maxKeys > 0 && $keys >= $maxKeys * 0.9) {
+            $advice[] = "opcache holds {$keys} of {$maxKeys} script keys (QUEUE_PREFORK_MAX_FILES, rounded up to a prime): "
+                .'raise it to at least '.(int) (ceil($keys * 1.5 / 10000) * 10000).', then restart the workers';
+        }
+
+        if ($advice === [] && ($report['cache_full'] ?? false)) {
+            $advice[] = 'opcache is full: raise QUEUE_PREFORK_OPCACHE_MB or QUEUE_PREFORK_MAX_FILES, then restart the workers';
+        }
+
+        return $advice;
     }
 }
