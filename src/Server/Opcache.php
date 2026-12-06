@@ -32,6 +32,29 @@ final class Opcache
         return min(2.0, max(0.0, $newest + 2 - microtime(true)));
     }
 
+    /**
+     * A cached script whose file changed since opcache compiled it: an in-place deploy (git pull, composer
+     * install, artisan's caches) under a running template. Null if none did. A deleted file doesn't count:
+     * a cleared view cache or a temporary script isn't a deploy.
+     *
+     * @param  array<string, array{timestamp?: int}>|null  $scripts  opcache_get_status(true)['scripts'], or null for this process's
+     */
+    public static function changedScript(?array $scripts = null): ?string
+    {
+        $scripts ??= self::enabled() ? (opcache_get_status(true)['scripts'] ?? []) : [];
+        clearstatcache();
+
+        foreach ($scripts as $path => $script) {
+            $mtime = @filemtime($path);
+
+            if ($mtime !== false && ($script['timestamp'] ?? 0) > 0 && $mtime !== $script['timestamp']) {
+                return $path;
+            }
+        }
+
+        return null;
+    }
+
     public static function report(): array
     {
         if (! self::enabled()) {

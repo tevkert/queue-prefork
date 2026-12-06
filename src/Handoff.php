@@ -234,6 +234,18 @@ final class Handoff
 
         $reply = $this->requestWorker($json);
 
+        if (($reply['t'] ?? null) === 'refused' && ($reply['reason'] ?? null) === 'retiring') {
+            // The template retired as this connected (an in-place deploy, queue-prefork:retire): it has
+            // unpublished itself, so this connects to its successor, or launches it.
+            $this->close();
+
+            if (! $this->connectOrLaunch()) {
+                return;
+            }
+
+            $reply = $this->requestWorker($json);
+        }
+
         if (($reply['t'] ?? null) !== 'spawned') {
             self::note('stock: the template refused ('.($reply['reason'] ?? 'no reply').')');
             $this->close();

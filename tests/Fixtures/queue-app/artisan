@@ -38,6 +38,10 @@ pcntl_signal(SIGTERM, function (): void {
 });
 pcntl_signal(SIGUSR2, fn () => print("USR2 received\n"));
 
+if (getenv('FIXTURE_INCLUDE')) {
+    include getenv('FIXTURE_INCLUDE'); // app code the template's opcache caches (QueueTemplateTest)
+}
+
 echo "worker {$mode} pid=".getmypid().' argv='.json_encode($argv).' env='.(getenv('FIXTURE_MARK') ?: '-').' name='.(getenv('FIXTURE_NAME') ?: '-')."\n";
 fwrite(STDERR, "stderr line from {$mode}\n");
 

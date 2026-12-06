@@ -168,7 +168,7 @@ Before forking, a template audits itself: sockets, epoll, eventfd or extra threa
 
 ### Deploys
 
-A worker started after a deploy sees the new code, as a fresh stock process would. Deploy as usual and finish with `queue:restart` or `horizon:terminate`, which also covers upgrading this package. With zero-downtime deploys, each release gets its own template, and the old one exits a minute after its last worker.
+A worker started after a deploy sees the new code, as a fresh stock process would. Deploy as usual and finish with `queue:restart` or `horizon:terminate`, which also covers upgrading this package. With zero-downtime deploys, each release gets its own template, and the old one exits a minute after its last worker. With in-place deploys, which update the files in the same directory, a `queue:work` template notices the changed files when `queue:restart` starts new workers, and retires. The new workers fork from a fresh template and share the changed code, instead of each compiling it into its own memory: opcache doesn't share a file newer than the process it runs in.
 
 ## Commands
 
