@@ -51,6 +51,31 @@ class OpcacheChangedScriptTest extends TestCase
         ]));
     }
 
+    public function test_with_a_release_only_the_apps_own_files_outside_storage_count(): void
+    {
+        mkdir($this->dir.'/app/storage', 0777, true);
+        $release = $this->dir.'/app';
+        $outside = $this->script('outside.php', 2_000_001);
+        $storage = $this->script('app/storage/cache.php', 2_000_001); // written at runtime by a package
+        $app = $this->script('app/config.php', 2_000_001);
+
+        try {
+            $this->assertNull(Opcache::changedScript([
+                $outside => ['timestamp' => 2_000_000],
+                $storage => ['timestamp' => 2_000_000],
+            ], $release));
+            $this->assertSame($app, Opcache::changedScript([
+                $outside => ['timestamp' => 2_000_000],
+                $storage => ['timestamp' => 2_000_000],
+                $app => ['timestamp' => 2_000_000],
+            ], $release));
+        } finally {
+            array_map('unlink', [$storage, $app]);
+            rmdir($this->dir.'/app/storage');
+            rmdir($this->dir.'/app');
+        }
+    }
+
     private function script(string $name, int $mtime): string
     {
         $path = $this->dir.'/'.$name;

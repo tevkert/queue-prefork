@@ -7,6 +7,15 @@ use Tevkert\QueuePrefork\Support\Identity;
 /** The per-worker fork's core paths: forking, statuses, no stub, decline, breaker, retire, shared-log. */
 class QueueTemplateTest extends QueueCase
 {
+    /** @var list<string> */
+    private array $appFiles = [];
+
+    protected function tearDown(): void
+    {
+        array_map('unlink', array_filter($this->appFiles, 'file_exists'));
+        parent::tearDown();
+    }
+
     public function test_a_worker_is_forked_from_the_template_and_the_stub_mirrors_it(): void
     {
         $stub = $this->stub('one', ['FIXTURE_MARK' => 'hello', 'FIXTURE_DRAIN' => '0.4']);
@@ -147,7 +156,7 @@ class QueueTemplateTest extends QueueCase
 
     public function test_after_an_in_place_deploy_the_next_stub_gets_a_worker_from_a_new_template(): void
     {
-        $file = $this->dir.'/app-code.php';
+        $file = $this->appFile();
         file_put_contents($file, '<?php');
         touch($file, time() - 60); // past opcache's update protection, so the worker's include is cached
         $first = $this->stub('old', ['FIXTURE_INCLUDE' => $file]);
@@ -174,7 +183,7 @@ class QueueTemplateTest extends QueueCase
 
     public function test_a_burst_after_an_in_place_deploy_gets_forked_workers_only(): void
     {
-        $file = $this->dir.'/app-code.php';
+        $file = $this->appFile();
         file_put_contents($file, '<?php');
         touch($file, time() - 60);
         $this->stub('old', ['FIXTURE_INCLUDE' => $file]);
@@ -193,6 +202,12 @@ class QueueTemplateTest extends QueueCase
             $this->assertTrue($this->eventually(fn () => $this->workerPid($name) > 0, 12.0), "{$name} runs stock: ".$this->err($name));
             $this->others[$this->workerPid($name)] = true;
         }
+    }
+
+    /** A file of the fixture app: the template only watches the app's own files for an in-place deploy. */
+    private function appFile(): string
+    {
+        return $this->appFiles[] = dirname((string) realpath(self::ARTISAN)).'/app-code-'.bin2hex(random_bytes(3)).'.php';
     }
 
     public function test_a_retiring_template_unpublishes_only_under_the_launch_lock(): void

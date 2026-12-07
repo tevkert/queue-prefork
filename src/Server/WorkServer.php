@@ -459,7 +459,7 @@ final class WorkServer
     {
         if (! $this->retiring && microtime(true) - $this->lastChangeCheck >= 1.0) {
             $this->lastChangeCheck = microtime(true); // one check per burst of spawns
-            $changed = Opcache::changedScript();
+            $changed = Opcache::changedScript(release: $this->release);
 
             if ($changed !== null) {
                 // An in-place deploy. opcache doesn't share a file newer than this process's start, which
