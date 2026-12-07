@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented here. The project uses [Semantic Versioning](https://semver.org/).
 
+## [1.4.1] - 2026-12-08
+
+- **Fresh templates after an in-place deploy:** opcache doesn't share a file newer than the process it runs in, and a forked worker counts as started when its `queue:work` template did. After an in-place deploy (files updated in the same directory, as `git pull` and `composer install` do), every file newer than the running template was compiled into each worker's own memory until the template retired. After an update to a laravel/framework release newer than the template, 8 workers used 330 MB instead of 180 MB. A template now retires when the app's files changed, and new workers fork from a fresh one. Zero-downtime deploys and Horizon weren't affected. A worker started while its template retires, for example during `queue-prefork:retire`, now reaches the new template instead of running stock. Contributed by Serbin Yaroslav (#15).
+
 ## [1.4.0] - 2026-12-06
 
 - **Opcache advice in status:** when a template's opcache runs out of memory or script slots, forked workers compile the rest of the app into their own memory, and nothing said so. `queue-prefork:status` now warns when less than a tenth of either is left, names the setting to raise (`QUEUE_PREFORK_OPCACHE_MB` or `QUEUE_PREFORK_MAX_FILES`) and a value, and adds the advice to `--json` as `opcache_advice`. The exit code is unchanged. Contributed by Serbin Yaroslav (#14).
@@ -69,6 +73,7 @@ First release: Laravel queue workers run as forks of a template process that sha
 - **Commands:** `queue-prefork:doctor`, `queue-prefork:status`, `queue-prefork:switch` and `queue-prefork:retire`.
 - Developed as `horizon-prefork` before the first release, which only covered Horizon.
 
+[1.4.1]: https://github.com/tevkert/queue-prefork/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/tevkert/queue-prefork/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/tevkert/queue-prefork/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/tevkert/queue-prefork/compare/v1.1.2...v1.2.0
