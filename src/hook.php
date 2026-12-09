@@ -31,7 +31,11 @@
                         // before Laravel boots. Returns only when this process should boot stock.
                         \Tevkert\QueuePrefork\Handoff::attempt();
 
-                        return;
+                        if (\Tevkert\QueuePrefork\Handoff::$stock === null) {
+                            return;
+                        }
+
+                        $role = 'stock'; // a fallback note(): reported to the app once it booted
                     }
 
                     if ($token === 'horizon') {

@@ -38,6 +38,34 @@ pcntl_signal(SIGTERM, function (): void {
 });
 pcntl_signal(SIGUSR2, fn () => print("USR2 received\n"));
 
+if (getenv('FIXTURE_ARTISAN') && $mode === 'stock') {
+    // What Artisan does once Laravel booted: runs the "starting" callbacks src/hook.php registered, with
+    // Laravel's app() helper and a log that prints each entry's level.
+    function app(?string $abstract = null): mixed
+    {
+        return $abstract === null ? Illuminate\Container\Container::getInstance() : Illuminate\Container\Container::getInstance()->make($abstract);
+    }
+
+    app()->instance('log', new class
+    {
+        public function log(string $level, string $message): void
+        {
+            echo "logged {$level}: {$message}\n";
+        }
+    });
+    $artisan = new class
+    {
+        public function getLaravel(): Illuminate\Container\Container
+        {
+            return app();
+        }
+    };
+
+    foreach ((new ReflectionProperty(Illuminate\Console\Application::class, 'bootstrappers'))->getValue() as $bootstrapper) {
+        $bootstrapper($artisan);
+    }
+}
+
 if (getenv('FIXTURE_INCLUDE')) {
     include getenv('FIXTURE_INCLUDE'); // app code the template's opcache caches (QueueTemplateTest)
 }

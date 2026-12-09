@@ -12,6 +12,7 @@ use Laravel\Horizon\Console\HorizonCommand;
 use Laravel\Horizon\Events\MasterSupervisorLooped;
 use Laravel\Horizon\Events\SupervisorLooped;
 use Laravel\Horizon\SupervisorFactory;
+use Tevkert\QueuePrefork\Client\Report;
 use Tevkert\QueuePrefork\Console\ProbeCommand;
 use Tevkert\QueuePrefork\Horizon\Compatibility;
 use Tevkert\QueuePrefork\Horizon\PreforkHorizonCommand;
@@ -37,6 +38,7 @@ final class Wiring
                 'master' => self::master($app),
                 'probe' => $artisan->resolve(ProbeCommand::class),
                 'child' => self::child($app),
+                'stock' => Report::event('UnitStock', ['command' => 'queue:work', 'pid' => getmypid(), 'reason' => Handoff::$stock], Handoff::$stockLevel),
                 default => null,
             };
         } catch (Throwable $e) {
