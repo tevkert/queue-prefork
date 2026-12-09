@@ -29,8 +29,9 @@ class DoctorCommand extends Command
         $release = realpath(base_path()) ?: base_path();
         $pidOne = PHP_OS_FAMILY === 'Linux' ? str_replace("\0", ' ', (string) @file_get_contents('/proc/1/cmdline')) : '';
         $inline = (bool) $this->laravel['config']->get('queue-prefork.horizon_inline', false);
-        $reasons = $horizon ? [...Switches::off($release, 'horizon'), ...Preflight::check($this->laravel, inline: $inline), ...self::pidOne($pidOne, 'horizon')] : [];
-        $queueWork = self::queueWork($release, self::pidOne($pidOne, 'queue:work'));
+        $memory = self::opcacheMemory(TemplateKey::settings($release));
+        $reasons = $horizon ? [...Switches::off($release, 'horizon'), ...Preflight::check($this->laravel, inline: $inline), ...self::pidOne($pidOne, 'horizon'), ...$memory] : [];
+        $queueWork = self::queueWork($release, [...self::pidOne($pidOne, 'queue:work'), ...$memory]);
         $warnings = [...self::hostWarnings($horizon), ...$this->earlyMismatches($release)];
 
         $hosting = $horizon ? MasterHandoff::reasons($release) : [];
@@ -80,16 +81,16 @@ class DoctorCommand extends Command
 
     /**
      * How `queue:work` would run here: the stub's checks, plus the extensions its template refuses at
-     * startup and a worker that is the container's PID 1. FFI is needed only where nothing else can run
-     * the workers forked.
+     * startup and the host's reasons (a worker that is the container's PID 1, settings no template starts
+     * with). FFI is needed only where nothing else can run the workers forked.
      *
-     * @param  list<string>  $pidOne
+     * @param  list<string>  $host
      */
-    private static function queueWork(string $release, array $pidOne): array
+    private static function queueWork(string $release, array $host): array
     {
         $queueWork = Handoff::readiness($release);
         $queueWork['ffi_needed'] = $queueWork['mode'] === null && $queueWork['ffi'] !== null;
-        $stock = $queueWork['mode'] !== null ? [...Preflight::extensions([]), ...$pidOne] : [];
+        $stock = $queueWork['mode'] !== null ? [...Preflight::extensions([]), ...$host] : [];
 
         if ($stock !== []) {
             $queueWork = ['mode' => null, 'reasons' => $stock] + $queueWork;
@@ -132,6 +133,23 @@ class DoctorCommand extends Command
         $theirs = StatusCommand::roleOf($cmdline) !== null && preg_match('# '.preg_quote($command, '#').'(?: |$)#', $cmdline);
 
         return $theirs ? ['PID 1 is '.trim($cmdline).', and PID 1 runs stock: give the container an init (Docker: init: true or docker run --init)'] : [];
+    }
+
+    /**
+     * opcache takes the interned strings buffer out of its memory: when the buffer is as large, PHP stops
+     * the template at startup (Insufficient shared memory) and every worker runs stock.
+     *
+     * @param  array<string, string>  $settings  TemplateKey::settings()
+     * @return list<string>
+     */
+    public static function opcacheMemory(array $settings): array
+    {
+        $opcache = (int) $settings['QUEUE_PREFORK_OPCACHE_MB'];
+        $interned = (int) $settings['QUEUE_PREFORK_INTERNED_MB'];
+
+        return $opcache <= $interned
+            ? ["QUEUE_PREFORK_OPCACHE_MB ({$opcache}) is not larger than QUEUE_PREFORK_INTERNED_MB ({$interned}), which comes out of it: the template can't start; raise QUEUE_PREFORK_OPCACHE_MB"]
+            : [];
     }
 
     /**
