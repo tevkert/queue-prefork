@@ -181,10 +181,12 @@ A worker started after a deploy sees the new code, as a fresh stock process woul
 
 Run them as the workers' user: `queue:work` templates live in that user's runtime directory (`$XDG_RUNTIME_DIR/qp-<uid>` or `/tmp/qp-<uid>`).
 
-**Events (Horizon)** are string events `queue-prefork.<Name>` with one array argument: `PreforkStarted`, `PreforkUnavailable`, `UnitStock`, `UnitEnded`, `BreakerTripped`, `TemplateCrashed`, `TemplateHung`, `TemplateGone`, `TemplateLog`, `StatusUnknown`, `LoopKilled` and `SignalMisdirected`. To alert on fallbacks:
+**Events** are string events `queue-prefork.<Name>` with one array argument, each also written to the app's log: `PreforkStarted`, `PreforkUnavailable`, `UnitStock`, `UnitEnded`, `BreakerTripped`, `TemplateCrashed`, `TemplateHung`, `TemplateGone`, `TemplateLog`, `StatusUnknown`, `LoopKilled` and `SignalMisdirected` come from Horizon. A `queue:work` worker that falls back to stock sends `UnitStock` too, with `command`, `pid` and `reason`, once it booted: when its template failed, refused or is held stock (the crash breaker), and at `warning` when the app logs to stdout/stderr without FFI. Not for an off switch, `--once` or `--stop-when-empty`.
+
+A worker's `UnitStock` is rate-limited to once a minute per reason for the workers' user, so it tells you that workers fell back, not how many: count them with `php artisan queue-prefork:status --json | jq .stock_workers`. The log entry already reaches a log-based error tracker; to route fallbacks elsewhere:
 
 ```php
-Event::listen('queue-prefork.UnitStock', fn (array $context) => report(new RuntimeException(json_encode($context))));
+Event::listen('queue-prefork.UnitStock', fn (array $context) => Log::channel('slack')->warning('queue-prefork: workers run stock', $context));
 ```
 
 ## FAQ

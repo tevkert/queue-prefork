@@ -81,6 +81,12 @@ final class Handoff
     /** @var list<string> the original command line, PHP_BINARY first, for the stock exec */
     private array $command = [];
 
+    /** Why this process boots stock, when note() announced it: the hook reports it once Laravel booted. */
+    public static ?string $stock = null;
+
+    /** The level it is reported at: a warning for configuration (logs-to-stdio), an error for failures. */
+    public static string $stockLevel = 'error';
+
     /** Received bytes after the last complete reply line. */
     private string $inbox = '';
 
@@ -278,7 +284,10 @@ final class Handoff
         }
 
         if (($marker['reason'] ?? null) === 'logs-to-stdio') {
+            self::$stockLevel = 'warning';
             self::note('stock: this app logs to stdout/stderr, which shared-log mode would move; install the PHP FFI extension to fork its workers');
+        } else {
+            self::note('stock: held by the template ('.($marker['reason'] ?? 'unknown').')');
         }
 
         return true;
@@ -720,5 +729,6 @@ final class Handoff
         }
 
         @fwrite(STDERR, '[queue-prefork] '.$message."\n");
+        self::$stock = substr($message, strlen('stock: '));
     }
 }

@@ -343,11 +343,12 @@ class QueueGatesTest extends QueueCase
         $this->assertSame('logs-to-stdio', $marker['reason'] ?? null);
 
         $forks = substr_count($this->sharedLog(), 'worker forked'); // the first stub's
-        $later = $this->stub('later', ['FIXTURE_DECLINE' => 'logs-to-stdio', 'FIXTURE_LIFETIME' => '0.3'], waitForWorker: false, php: ['-d', 'ffi.enable=0']);
+        $later = $this->stub('later', ['FIXTURE_DECLINE' => 'logs-to-stdio', 'FIXTURE_LIFETIME' => '0.3', 'FIXTURE_ARTISAN' => '1'], waitForWorker: false, php: ['-d', 'ffi.enable=0']);
         $this->assertSame(['exit' => 0], $this->waitFor($later, 8.0));
         $this->assertStringContainsString('worker stock pid='.$later, $this->out('later'));
         $this->assertSame($forks, substr_count($this->sharedLog().$this->out('later'), 'worker forked'), 'no fork for the later stub');
         $this->assertStringContainsString('logs to stdout/stderr', $this->err('later'), 'and it says why');
+        $this->assertStringContainsString('logged warning: queue-prefork: UnitStock', $this->out('later'), 'configuration, not a failure: a warning to the app');
     }
 
     private function backgroundPid(string $name): int

@@ -66,6 +66,44 @@ class QueueTemplateTest extends QueueCase
         $this->assertSame(0, $this->workerPid('crowded'), 'its parked worker was never released');
     }
 
+    public function test_a_stock_fallback_reaches_the_app_as_an_event_once_a_minute(): void
+    {
+        $this->stub('warm');
+
+        foreach (['first', 'second'] as $name) {
+            $stub = $this->stub($name, ['FIXTURE_ARTISAN' => '1', 'FIXTURE_LIFETIME' => '0.5'], waitForWorker: false, crowded: true);
+            $this->assertSame(['exit' => 0], $this->waitFor($stub, 8.0));
+            $this->assertStringContainsString('worker stock pid='.$stub, $this->out($name));
+        }
+
+        $this->assertStringContainsString('logged error: queue-prefork: UnitStock {"command":"queue:work","pid":', $this->out('first'));
+        $this->assertStringContainsString('"reason":"the stub script could not run (no descriptor below 10, or no /bin/sh)"}', $this->out('first'));
+        $this->assertStringNotContainsString('UnitStock', $this->out('second'), 'the same reason within a minute: no second event');
+
+        $stub = $this->stub('off', ['QUEUE_PREFORK' => '0', 'FIXTURE_ARTISAN' => '1', 'FIXTURE_LIFETIME' => '0.3'], waitForWorker: false);
+        $this->assertSame(['exit' => 0], $this->waitFor($stub, 5.0));
+        $this->assertStringNotContainsString('UnitStock', $this->out('off'), 'a deliberate off switch is not a fallback');
+    }
+
+    public function test_a_marker_hold_reaches_the_app_with_its_reason(): void
+    {
+        $this->stub('warm');
+        $marker = $this->runtime.'/'.basename((glob($this->runtime.'/*.sock') ?: [''])[0], '.sock').'.stock';
+        $reason = 'crash breaker: 3 workers exited before their first loop';
+        file_put_contents($marker, json_encode(['reason' => $reason, 'until' => time() + 60]));
+
+        $stub = $this->stub('held', ['FIXTURE_ARTISAN' => '1', 'FIXTURE_LIFETIME' => '0.3'], waitForWorker: false);
+        $this->assertSame(['exit' => 0], $this->waitFor($stub, 5.0));
+        $this->assertStringContainsString('worker stock pid='.$stub, $this->out('held'));
+        $this->assertStringContainsString("[queue-prefork] stock: held by the template ({$reason})", $this->err('held'));
+        $this->assertStringContainsString("logged error: queue-prefork: UnitStock {\"command\":\"queue:work\",\"pid\":{$stub},\"reason\":\"held by the template ({$reason})\"}", $this->out('held'), 'a template\'s hold is a failure');
+
+        file_put_contents($marker, json_encode(['reason' => $reason, 'until' => time() - 1]));
+        $stub = $this->stub('expired', ['FIXTURE_ARTISAN' => '1', 'FIXTURE_LIFETIME' => '0.3']);
+        $this->assertStringNotContainsString('UnitStock', $this->out('expired'), 'an expired marker holds nothing');
+        $this->assertStringContainsString('worker forked', $this->out('expired'));
+    }
+
     public function test_when_the_stub_is_killed_the_template_kills_its_worker(): void
     {
         $stub = $this->stub('victim');
