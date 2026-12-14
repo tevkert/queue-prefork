@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The project uses [Semantic Versioning](https://semver.org/).
 
+## [1.5.0] - 2026-12-14
+
+- **Stock `queue:work` workers reach the app:** a `queue:work` worker that fell back to stock only wrote a line to stderr, which usually ends up in a process manager log nobody reads. A worker held stock by its template, for example by the crash breaker, wrote nothing for the whole 15 minutes. Once it boots, such a worker now sends the same `queue-prefork.UnitStock` event as Horizon and writes it to the app's log, with the reason. It goes out at most once a minute per reason, and as a warning when the app logs to stdout/stderr without FFI. Off switches, `--once` and `--stop-when-empty` send nothing. Contributed by Serbin Yaroslav (#16).
+- **Doctor catches a too-small opcache:** when `QUEUE_PREFORK_OPCACHE_MB` is no larger than `QUEUE_PREFORK_INTERNED_MB`, PHP stops every template at startup and all workers run stock. `queue-prefork:doctor` now reports Horizon and `queue:work` as stock in that case, names the setting to raise, and exits 1. Contributed by Serbin Yaroslav (#17).
+
 ## [1.4.1] - 2026-12-08
 
 - **Fresh templates after an in-place deploy:** opcache doesn't share a file newer than the process it runs in, and a forked worker counts as started when its `queue:work` template did. After an in-place deploy (files updated in the same directory, as `git pull` and `composer install` do), every file newer than the running template was compiled into each worker's own memory until the template retired. After an update to a laravel/framework release newer than the template, 8 workers used 330 MB instead of 180 MB. A template now retires when the app's files changed, and new workers fork from a fresh one. Zero-downtime deploys and Horizon weren't affected. A worker started while its template retires, for example during `queue-prefork:retire`, now reaches the new template instead of running stock. Contributed by Serbin Yaroslav (#15).
