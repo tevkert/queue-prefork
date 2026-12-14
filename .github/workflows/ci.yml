@@ -84,6 +84,8 @@ jobs:
             "illuminate/console:^${{ matrix.laravel }}.0" \
             "illuminate/support:^${{ matrix.laravel }}.0"
           composer require --dev --no-update --no-interaction "laravel/horizon:${horizon}"
+          # These legs don't run Pint (the Pint job does), and every Pint not affected by GHSA-x3fj-vxgr-g763 needs PHP 8.3.
+          composer remove --dev --no-update --no-interaction laravel/pint
 
       - name: Install
         run: composer update --prefer-dist --no-interaction --no-progress --with-all-dependencies
@@ -153,7 +155,7 @@ jobs:
           done
 
   # Code style: Laravel's preset, as pint.json adjusts it. `composer format` fixes what this reports. Pint is
-  # pinned here, so a new preset can't turn the nightly run red (composer.json can't pin it: it needs PHP 8.3).
+  # pinned here, so a new preset can't turn the nightly run red (composer.json can't pin it: the test legs on PHP 8.2 leave it out).
   pint:
     name: Pint
     if: ${{ !inputs.horizon }}
